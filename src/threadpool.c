@@ -19,7 +19,7 @@ struct ThreadPool
 };
 
 static struct ThreadPoolWorker *_threadpool_start_worker(struct ThreadPool *);
-struct ThreadPoolWorker        *_threadpool_get_available_worker(struct ThreadPool *, void (*fn)(void *), void *);
+static struct ThreadPoolWorker *_threadpool_get_available_worker(struct ThreadPool *, void (*fn)(void *), void *);
 
 struct ThreadPoolOptions       threadpool_new_default_options(void)
 {
@@ -61,7 +61,20 @@ struct ThreadPool *threadpool_new_with_options(struct ThreadPoolOptions options,
     return(NULL);
   }
 
+  if (thread_api != NULL && (thread_api->start == NULL || thread_api->stop == NULL))
+  {
+    threadlock_release(state_lock);
+    threadlock_release(notification_lock);
+    return(NULL);
+  }
+
   struct ThreadPool *pool = malloc(sizeof(struct ThreadPool));
+  if (pool == NULL)
+  {
+    threadlock_release(state_lock);
+    threadlock_release(notification_lock);
+    return(NULL);
+  }
   pool->state_lock                   = state_lock;
   pool->notification_lock            = notification_lock;
   pool->in_release                   = false;
@@ -71,7 +84,18 @@ struct ThreadPool *threadpool_new_with_options(struct ThreadPoolOptions options,
   pool->wait_timeout_in_milliseconds = options.wait_timeout_in_milliseconds;
   pool->thread_api                   = thread_api;
   pool->release_thread_api           = thread_api == NULL;
-  pool->workers                      = malloc(sizeof(struct ThreadPoolWorker *) * pool->max_size);
+  pool->workers                      = NULL;
+  if (pool->max_size <= ((size_t)-1) / sizeof(struct ThreadPoolWorker *))
+  {
+    pool->workers = malloc(sizeof(struct ThreadPoolWorker *) * pool->max_size);
+  }
+  if (pool->workers == NULL)
+  {
+    threadlock_release(state_lock);
+    threadlock_release(notification_lock);
+    free(pool);
+    return(NULL);
+  }
   for (size_t index = 0; index < pool->max_size; index++)
   {
     pool->workers[index] = NULL;
@@ -80,6 +104,14 @@ struct ThreadPool *threadpool_new_with_options(struct ThreadPoolOptions options,
   if (pool->thread_api == NULL)
   {
     pool->thread_api = threadpoolthreadapiimpl_new();
+    if (pool->thread_api == NULL)
+    {
+      threadlock_release(state_lock);
+      threadlock_release(notification_lock);
+      free(pool->workers);
+      free(pool);
+      return(NULL);
+    }
   }
 
   return(pool);
@@ -158,8 +190,8 @@ void threadpool_block(struct ThreadPool *pool)
 
     while (threadpoolworker_is_running(worker))
     {
-      // wait for worker to notify its done
-      threadlock_wait(pool->notification_lock, true);
+      // wait for worker to notify its done (bounded, in case the signal was missed)
+      threadlock_wait_with_timeout(pool->notification_lock, true, 1000);
     }
   }
 
@@ -183,7 +215,7 @@ static struct ThreadPoolWorker *_threadpool_start_worker(struct ThreadPool *pool
   return(worker);
 }
 
-struct ThreadPoolWorker *_threadpool_get_available_worker(struct ThreadPool *pool, void (*fn)(void *), void *args)
+static struct ThreadPoolWorker *_threadpool_get_available_worker(struct ThreadPool *pool, void (*fn)(void *), void *args)
 {
   struct ThreadPoolWorker *worker = NULL;
   bool                    done    = false;

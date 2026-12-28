@@ -13,6 +13,10 @@ struct ThreadPoolAPIThread
 struct ThreadPoolThreadAPI *threadpoolthreadapiimpl_new(void)
 {
   struct ThreadPoolThreadAPI *thread_api = malloc(sizeof(struct ThreadPoolThreadAPI));
+  if (thread_api == NULL)
+  {
+    return(NULL);
+  }
 
   thread_api->start   = _threadpoolthreadapiimpl_start;
   thread_api->stop    = _threadpoolthreadapiimpl_stop;
@@ -42,6 +46,10 @@ static void *_threadpoolthreadapiimpl_start(struct ThreadPoolThreadAPI *thread_a
   }
 
   struct ThreadPoolAPIThread *thread = malloc(sizeof(struct ThreadPoolAPIThread));
+  if (thread == NULL)
+  {
+    return(NULL);
+  }
 
   bool                       created = !pthread_create(&thread->thread, NULL, fn, args);
   if (!created)

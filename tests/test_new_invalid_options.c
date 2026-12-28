@@ -2,7 +2,7 @@
 #include "threadpool.h"
 
 
-static void test_impl()
+static void test_impl(void)
 {
   struct ThreadPoolOptions options = threadpool_new_default_options();
 
@@ -12,7 +12,7 @@ static void test_impl()
 }
 
 
-int main()
+int main(void)
 {
   test_run(test_impl);
 }
