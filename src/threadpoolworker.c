@@ -17,7 +17,7 @@ static void *_threadpoolworker_run(void *);
 
 struct ThreadPoolWorker *threadpoolworker_new(struct ThreadPoolThreadAPI *thread_api, struct ThreadLock *notify_lock, bool *should_stop, int wait_timeout_in_milliseconds)
 {
-  if (thread_api == NULL || notify_lock == NULL || *should_stop)
+  if (thread_api == NULL || thread_api->start == NULL || thread_api->stop == NULL || notify_lock == NULL || should_stop == NULL || *should_stop)
   {
     return(NULL);
   }
@@ -31,6 +31,11 @@ struct ThreadPoolWorker *threadpoolworker_new(struct ThreadPoolThreadAPI *thread
   }
 
   struct ThreadPoolWorker *worker = malloc(sizeof(struct ThreadPoolWorker));
+  if (worker == NULL)
+  {
+    threadlock_release(worker_lock);
+    return(NULL);
+  }
   worker->worker_lock = worker_lock;
   worker->notify_lock = notify_lock;
   worker->thread_api  = thread_api;
@@ -105,18 +110,20 @@ static void *_threadpoolworker_run(void *worker_ptr)
   }
 
   struct ThreadPoolWorker *worker = (struct ThreadPoolWorker *)worker_ptr;
-  do
+  while (true)
   {
     threadlock_lock(worker->worker_lock);
     void (*fn)(void *) = worker->fn;
     void *args = worker->args;
     if (fn != NULL)
     {
+      // run without holding the lock so assign/release are not blocked by user code
+      threadlock_unlock(worker->worker_lock);
       fn(args);
 
+      threadlock_lock(worker->worker_lock);
       worker->args = NULL;
       worker->fn   = NULL;
-
       threadlock_unlock(worker->worker_lock);
       threadlock_signal(worker->notify_lock, true);
     }
@@ -126,12 +133,12 @@ static void *_threadpoolworker_run(void *worker_ptr)
       threadlock_wait(worker->worker_lock, false);
       threadlock_unlock(worker->worker_lock);
     }
-
-    if (*worker->should_stop && worker->fn == NULL)
+    else
     {
+      threadlock_unlock(worker->worker_lock);
       break;
     }
-  } while (true);
+  }
 
   return(NULL);
-} /* _threadpool_worker_loop */
+} /* _threadpoolworker_run */

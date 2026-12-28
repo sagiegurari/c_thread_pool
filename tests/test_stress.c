@@ -16,7 +16,7 @@ static void _run(void *args)
 }
 
 
-static void test_impl()
+static void test_impl(void)
 {
   _global_lock = threadlock_new();
   struct ThreadPool *pool = threadpool_new();
@@ -40,7 +40,7 @@ static void test_impl()
 }
 
 
-int main()
+int main(void)
 {
   test_run(test_impl);
 }

@@ -5,11 +5,15 @@
 static void do_in_background(void *);
 
 
-int main()
+int main(void)
 {
   printf("Library Examples:\n");
 
   struct ThreadPool *pool = threadpool_new();
+  if (pool == NULL)
+  {
+    return(1);
+  }
 
   int               loops    = 100;
   int               parallel = 100;
@@ -18,10 +22,18 @@ int main()
     for (int index = 0; index < parallel; index++)
     {
       char *args = (char *)malloc(sizeof(char) * 100);
-      sprintf(args, "loop: %d sub loop: %d", loop, index);
+      if (args == NULL)
+      {
+        threadpool_release(pool);
+        return(1);
+      }
+      snprintf(args, 100, "loop: %d sub loop: %d", loop, index);
 
       // invoke function in the background
-      threadpool_invoke(pool, do_in_background, args);
+      if (!threadpool_invoke(pool, do_in_background, args))
+      {
+        free(args);
+      }
     }
 
     // block until all threads finished processing all requests
@@ -39,5 +51,6 @@ int main()
 static void do_in_background(void *args)
 {
   printf("In thread, args: %s\n", (char *)args);
+  free(args);
 }
 
