@@ -1,8 +1,6 @@
 # Thread Pool
 
-[![CI](https://github.com/sagiegurari/c_thread_pool/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sagiegurari/c_thread_pool/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/sagiegurari/c_thread_pool)](https://github.com/sagiegurari/c_thread_pool/releases)
-[![license](https://img.shields.io/github/license/sagiegurari/c_thread_pool)](https://github.com/sagiegurari/c_thread_pool/blob/master/LICENSE)
+[![CI](https://github.com/sagiegurari/c_thread_pool/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sagiegurari/c_thread_pool/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/sagiegurari/c_thread_pool)](https://github.com/sagiegurari/c_thread_pool/releases) [![license](https://img.shields.io/github/license/sagiegurari/c_thread_pool)](https://github.com/sagiegurari/c_thread_pool/blob/master/LICENSE)
 
 > Thread Pool for C.
 
